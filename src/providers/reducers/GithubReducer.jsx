@@ -4,6 +4,7 @@ export const GITHUB_REDUCER_TYPES = {
     SET_ISSUES: 'SET_ISSUES',
     SET_LOADING: 'SET_LOADING',
     SET_ERROR: 'SET_ERROR',
+    RESET: 'RESET',
 };
 
 export const initialState = {

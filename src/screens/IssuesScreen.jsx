@@ -1,51 +1,31 @@
-import {
-  View,
-  Text,
-  FlatList,
-  ActivityIndicator,
-  StyleSheet,
-  RefreshControl,
-  TextInput,
-  TouchableOpacity,
-} from 'react-native';
-
-import {
-  useContext,
-  useEffect,
-  useState,
-} from 'react';
-
+import { View, Text, FlatList, ActivityIndicator, StyleSheet, RefreshControl, TextInput, TouchableOpacity } from 'react-native';
+import { useContext, useEffect, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
-
 import AuthContext from '../providers/AuthContext';
 import GithubContext from '../providers/GithubContext';
+import { getIssues, updateIssueState, getProfile } from '../api/GithubApi';
+import colors from '../theme/colors';
+import IssueCard from '../components/IssuesCard';
 
-import {
-  getIssues,
-  updateIssueState,
-  getProfile,
-} from '../api/GithubApi';
+const STATUS_COLOR = { open: colors.blue, closed: colors.textSec };
+
+const FILTER_OPTIONS = [
+  { key: 'all', label: 'Todas' },
+  { key: 'open', label: 'Abertas' },
+  { key: 'closed', label: 'Fechadas' },
+];
 
 export default function IssuesScreen() {
   const { token, user } = useContext(AuthContext);
-
+  const { issues, setIssues, loading, setLoading, error, setError } = useContext(GithubContext);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
 
-  const {
-    issues,
-    setIssues,
-    loading,
-    setLoading,
-    error,
-    setError,
-  } = useContext(GithubContext);
-
   async function loadIssues() {
     try {
       setLoading(true);
-
       let username = user?.login;
 
       if (!username && token) {
@@ -55,23 +35,20 @@ export default function IssuesScreen() {
 
       const data = await getIssues(token, username);
 
-      const issuesUnicas = data.filter((issue, index, self) =>
-        self.findIndex(item => item.id === issue.id) === index
+      const unique = data.filter((issue, i, self) =>
+        self.findIndex(item => item.id === issue.id) === i
       );
 
-      setIssues(issuesUnicas);
-
-    } catch (err) {
-      setError(err.message);
+      setIssues(unique);
+    } catch (erro) {
+      setoor(erro.message || 'Erro ao carregar issues');
     } finally {
       setLoading(false);
     }
   }
 
   useEffect(() => {
-    if (token && issues.length === 0 && !loading) {
-      loadIssues();
-    }
+    if (token && issues.length === 0 && !loading) loadIssues();
   }, [token]);
 
   async function onRefresh() {
@@ -83,258 +60,283 @@ export default function IssuesScreen() {
     }
   }
 
-  async function openIssue(item) {
+  async function changeState(item, state) {
     try {
       const parts = item.repository_url.split('/');
-      const owner = parts[4];
-      const repo = parts[5];
-
-      const updatedIssue = await updateIssueState(
-        token,
-        owner,
-        repo,
-        item.number,
-        'open'
-      );
-
-      setIssues(
-        issues.map(issue =>
-          issue.id === item.id
-            ? updatedIssue
-            : issue
-        )
-      );
-
-    } catch (err) {
-      console.log(err);
-      setError(err.message);
+      const owner = parts[parts.length - 2];
+      const repo = parts[parts.length - 1];
+      const updated = await updateIssueState(token, owner, repo, item.number, state);
+      setIssues(issues.map(i => (i.id === item.id ? updated : i)));
+    } catch (erro) {
+      setError(erro.message || 'Erro ao atualizar issue');
     }
   }
 
-  async function closeIssue(item) {
-    try {
-      const parts = item.repository_url.split('/');
-      const owner = parts[4];
-      const repo = parts[5];
+  const filteredIssues = issues.filter(issue => {
+      const matchTitle = issue.title.toLowerCase().includes(search.toLowerCase());
+      const matchStatus = filterStatus === 'all' || issue.state === filterStatus;
+      return matchTitle && matchStatus;
+    }).filter((issue, i, self) => self.findIndex(item => item.id === issue.id) === i);
 
-      const updatedIssue = await updateIssueState(
-        token,
-        owner,
-        repo,
-        item.number,
-        'closed'
-      );
-
-      setIssues(
-        issues.map(issue =>
-          issue.id === item.id
-            ? updatedIssue
-            : issue
-        )
-      );
-
-    } catch (err) {
-      console.log(err);
-      setError(err.message);
-    }
-  }
-
-  const filteredIssues = (issues || []).filter(issue => {
-    const matchTitle =
-      issue.title
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-    const matchStatus =
-      filterStatus === 'all'
-        ? true
-        : issue.state === filterStatus;
-
-    return matchTitle && matchStatus;
-  });
-
-  const uniqueFilteredIssues = filteredIssues.filter((issue, index, self) =>
-    self.findIndex(item => item.id === issue.id) === index
-  );
-
-  function renderLeftActions() {
-    return (
-      <View style={styles.openAction}>
-        <Text style={styles.actionText}>
-          Abrir
-        </Text>
-      </View>
-    );
-  }
-
-  function renderRightActions() {
-    return (
-      <View style={styles.closeAction}>
-        <Text style={styles.actionText}>
-          Fechar
-        </Text>
-      </View>
-    );
-  }
+  const openCount = issues.filter(iss => iss.state === 'open').length;
+  const closedCount = issues.filter(iss => iss.state === 'closed').length;
 
   if (loading) {
     return (
-      <ActivityIndicator
-        size="large"
-        style={{ marginTop: 30 }}
-      />
+      <View style={styles.centerScreen}>
+        <ActivityIndicator size="large" color={colors.blue} />
+        <Text style={styles.loadingLabel}>Carregando issues…</Text>
+      </View>
     );
   }
 
   if (error) {
     return (
-      <View style={styles.center}>
-        <Text>{error}</Text>
+      <View style={styles.centerScreen}>
+        <Ionicons name="warning-outline" size={36} color={colors.textPri} />
+        <Text style={styles.errorTitle}>Ops! algo deu errado</Text>
+        <Text style={styles.errorDetail}>{String(error)}</Text>
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1 }}>
-      <TextInput
-        style={styles.input}
-        placeholder="Pesquisar issue..."
-        value={search}
-        onChangeText={setSearch}
-      />
-
-      <View style={styles.filterContainer}>
-        <TouchableOpacity
-          style={styles.filterButton}
-          onPress={() => setFilterStatus('all')}
-        >
-          <Text style={styles.filterText}>Todas</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.filterButton}
-          onPress={() => setFilterStatus('open')}
-        >
-          <Text style={styles.filterText}>Open</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.filterButton}
-          onPress={() => setFilterStatus('closed')}
-        >
-          <Text style={styles.filterText}>Closed</Text>
-        </TouchableOpacity>
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Issues</Text>
+          <Text style={styles.headerCount}>{issues.length} total</Text>
+        </View>
+        <View style={styles.summaryRow}>
+          <View style={styles.summaryPill}>
+            <View style={[styles.summaryDot, { backgroundColor: STATUS_COLOR.open }]} />
+            <Text style={styles.summaryLabel}>{openCount} abertas</Text>
+          </View>
+          <View style={styles.summaryPill}>
+            <View style={[styles.summaryDot, { backgroundColor: STATUS_COLOR.closed }]} />
+            <Text style={styles.summaryLabel}>{closedCount} fechadas</Text>
+          </View>
+        </View>
       </View>
-
-      <FlatList
-        data={uniqueFilteredIssues}
-        keyExtractor={(item) => item.id.toString()}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-        }
-        renderItem={({ item }) => {
+      <View style={styles.searchRow}>
+        <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Pesquisar issue…"
+          placeholderTextColor={colors.textSec}
+          value={search}
+          onChangeText={setSearch}
+        />
+        {search.length > 0 && (
+          <TouchableOpacity onPress={() => setSearch('')}>
+            <Ionicons name="close" size={16} color={colors.textSec} />
+          </TouchableOpacity>
+        )}
+      </View>
+      <View style={styles.filterRow}>
+        {FILTER_OPTIONS.map(opt => {
+          const active = filterStatus === opt.key;
           return (
-            <Swipeable
-              renderLeftActions={renderLeftActions}
-              renderRightActions={renderRightActions}
-              onSwipeableOpen={(direction) => {
-                if (!item.repository_url) {
-                  return;
-                }
-
-                if (direction === 'left') {
-                  closeIssue(item);
-                }
-
-                if (direction === 'right') {
-                  openIssue(item);
-                }
-              }}
+            <TouchableOpacity
+              key={opt.key}
+              style={[styles.filterBtn, active && styles.filterBtnActive]}
+              onPress={() => setFilterStatus(opt.key)}
             >
-              <View style={styles.card}>
-                <Text style={styles.title}>{item.title}</Text>
-                <Text style={styles.state}>Status: {item.state}</Text>
-                <Text>Criada por: {item.user?.login}</Text>
-              </View>
-            </Swipeable>
+              <Text style={[styles.filterLabel, active && styles.filterLabelActive]}>
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
           );
-        }}
+        })}
+      </View>
+      <FlatList
+        data={filteredIssues}
+        keyExtractor={item => item.id.toString()}
+        contentContainerStyle={styles.listContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.blue}
+            colors={[colors.blue]}
+          />
+        }
+        renderItem={({ item }) => (
+          <IssueCard
+            item={item}
+            onOpen={() => changeState(item, 'open')}
+            onClose={() => changeState(item, 'closed')}
+          />
+        )}
+        ListEmptyComponent={
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyTitle}>Nenhuma issue encontrada</Text>
+            <Text style={styles.emptyHint}>
+              {search ? 'Tente um termo diferente' : 'Tente atualizar o token'}
+            </Text>
+          </View>
+        }
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: {
+
+  container: { 
+    flex: 1, 
+    backgroundColor: colors.bg 
+  },
+
+  centerScreen: {
     flex: 1,
+    backgroundColor: colors.bg,
     justifyContent: 'center',
     alignItems: 'center',
+    padding: 24,
   },
 
-  card: {
-    padding: 15,
-    margin: 10,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    backgroundColor: '#fff',
+  loadingLabel: { 
+    color: colors.textSec, 
+    marginTop: 12, 
+    fontSize: 14 
   },
 
-  title: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 8,
+  errorTitle: { 
+    color: colors.textPri, 
+    fontSize: 18, 
+    fontWeight: 'bold', 
+    marginBottom: 6
   },
 
-  state: {
-    marginBottom: 5,
-    fontWeight: 'bold',
+  errorDetail: { 
+    color: colors.textSec,
+    fontSize: 14, 
+    textAlign: 'center' 
   },
 
-  openAction: {
-    backgroundColor: 'green',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 120,
-    marginVertical: 10,
-    borderRadius: 8,
+  header: {
+    paddingHorizontal: 16,
+    paddingTop: 20,
+    paddingBottom: 16,
   },
 
-  closeAction: {
-    backgroundColor: 'red',
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 120,
-    marginVertical: 10,
-    borderRadius: 8,
-  },
-
-  actionText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    padding: 10,
-    margin: 10,
-    borderRadius: 8,
-  },
-
-  filterContainer: {
+  headerRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
     marginBottom: 10,
   },
 
-  filterButton: {
-    backgroundColor: '#24292e',
-    padding: 10,
-    borderRadius: 8,
+  headerTitle: { 
+    fontSize: 22, 
+    fontWeight: 'bold',
+    color: colors.textPri 
   },
 
-  filterText: {
-    color: '#fff',
+  headerCount: { 
+    fontSize: 13, 
+    color: colors.textSec 
   },
+
+  summaryRow: { 
+    flexDirection: 'row', 
+    gap: 16 
+  },
+
+  summaryPill: { 
+    flexDirection: 'row', 
+    alignItems: 'center',
+    gap: 6 
+  },
+
+  summaryDot: { 
+    width: 8, 
+    height: 8, 
+    borderRadius: 4 
+  },
+
+  summaryLabel: { 
+    fontSize: 12, 
+    color: colors.textSec 
+  },
+
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    margin: 12,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+    backgroundColor: colors.bg,
+  },
+  
+  searchIcon: { 
+    marginRight: 8
+  },
+
+  searchInput: { 
+    flex: 1, 
+    paddingVertical: 10, 
+    fontSize: 14, color: 
+    colors.textPri 
+  },
+
+  filterRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    gap: 8,
+  },
+
+  filterBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    backgroundColor: 'transparent',
+  },
+  filterBtnActive: { 
+    backgroundColor: colors.blue, 
+    borderColor: colors.blue 
+  },
+
+  filterLabel: { 
+    color: colors.textSec, 
+    fontSize: 13, 
+    fontWeight: '500' 
+  },
+
+  filterLabelActive: { 
+    color: colors.textPri, 
+    fontWeight: '700' 
+  },
+
+  listContent: { 
+    paddingBottom: 24, 
+    paddingTop: 4 
+  },
+
+  emptyBox: {
+    alignItems: 'center',
+    paddingTop: 64,
+    paddingHorizontal: 32,
+  },
+
+  emptyTitle: {
+    color: colors.textPri,
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 6,
+  },
+
+  emptyHint: {
+    color: colors.textSec,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+
 });

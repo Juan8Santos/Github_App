@@ -6,6 +6,8 @@ import RepositoriesScreen from '../screens/RepositoriesScreen';
 import IssuesScreen from '../screens/IssuesScreen';
 import TokenScreen from '../screens/TokenScreen';
 
+import { image } from '../../assets/favicon.png'
+
 const Tab = createBottomTabNavigator();
 
 const TAB_ICONS = {
@@ -19,20 +21,19 @@ export default function TabRoutes() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
-
         tabBarIcon: ({ focused, color, size }) => {
           const icons = TAB_ICONS[route.name];
-          const name  = focused ? icons.active : icons.inactive;
+          const name = focused ? icons.active : icons.inactive;
+
           return <Ionicons name={name} size={size} color={color} />;
         },
 
-        tabBarActiveTintColor:   '#0366d6',
+        tabBarActiveTintColor: '#0366d6',
         tabBarInactiveTintColor: '#ffffff',
 
         tabBarStyle: {
           backgroundColor: '#24292e',
           borderTopColor: '#434a54ff',
-          boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
           borderTopWidth: 1,
           height: 80,
           paddingTop: 19,
@@ -43,9 +44,16 @@ export default function TabRoutes() {
           fontWeight: '600',
         },
 
-        headerStyle: { backgroundColor: '#1c1f22ff' },
+        headerStyle: {
+          backgroundColor: '#1c1f22ff',
+        },
+
+        headerShadowVisible: false,
+
         headerTintColor: '#ffffff',
-        headerTitleStyle: { fontWeight: 'bold' },
+        headerTitleStyle: {
+          fontWeight: 'bold',
+        },
       })}
     >
       <Tab.Screen name="Usuário" component={HomeScreen} />

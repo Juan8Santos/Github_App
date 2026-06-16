@@ -1,33 +1,50 @@
 import { useState, useContext } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 
 import AuthContext from '../providers/AuthContext';
+import colors from '../theme/colors';
 
 export default function RegisterScreen({ navigation }) {
   const { register } = useContext(AuthContext);
 
-  const [nome,  setNome]  = useState('');
+  const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
+  const [confirmarSenha, setConfirmarSenha] = useState('');
   const [errors, setErrors] = useState({});
 
   function validate() {
-    const next = {};
-    if (!nome.trim())     next.nome  = 'Nome obrigatório';
-    if (!email.trim())    next.email = 'E-mail obrigatório';
-    if (senha.length < 6) next.senha = 'Senha deve ter pelo menos 6 caracteres';
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    const mistake = {};
+    let valid = true;
+
+    if ( !nome.trim() ) {
+      mistake.nome = 'Nome obrigatório';
+      valid = false;
+    } 
+
+    if ( !email.trim() ) {
+      mistake.email = 'E-mail obrigatório';
+      valid = false;
+    }
+
+    if ( senha.length < 6 ) {
+      mistake.senha = 'Senha deve ter pelo menos 6 caracteres';
+      valid = false;
+    }
+
+    if ( !confirmarSenha.trim() ) {
+      mistake.confirmarSenha = 'Confirme sua senha';
+      valid = false;
+    }
+
+    if ( senha !== confirmarSenha ) {
+      mistake.confirmarSenha = 'As senhas não coincidem';
+      valid = false;
+    }
+
+    setErrors(mistake);
+
+    return valid;
   }
 
   function handleRegister() {
@@ -35,67 +52,102 @@ export default function RegisterScreen({ navigation }) {
 
     register({ nome, email, senha });
 
-    console.log(
-      'Conta criada!',
-      'Seu cadastro foi realizado com sucesso.'
-    );
-
-    navigation.navigate('Login')
+    navigation.navigate('Login');
   }
 
   return (
+    //Tipo de plataforma para que o teclado não ultrapasse o input
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.card}>
           <Text style={styles.title}>Criar Conta</Text>
-
           <Text style={styles.label}>Nome</Text>
           <TextInput
             style={[styles.input, errors.nome && styles.inputError]}
             placeholder="Seu nome completo"
-            placeholderTextColor="#8a9099"
+            placeholderTextColor={colors.textSec}
             value={nome}
-            onChangeText={t => { setNome(t); setErrors(p => ({ ...p, nome: null })); }}
+            onChangeText={text => {
+              setNome(text);
+              setErrors(previ => ({ ...previ, nome: null }));
+            }}
           />
-          {errors.nome && <Text style={styles.errorMsg}>{errors.nome}</Text>}
-
+          {errors.nome && (
+            <Text style={styles.errorMsg}>{errors.nome}</Text>
+          )}
           <Text style={styles.label}>E-mail</Text>
           <TextInput
             style={[styles.input, errors.email && styles.inputError]}
             placeholder="seu@email.com"
-            placeholderTextColor="#8a9099"
+            placeholderTextColor={colors.textSec}
             value={email}
-            onChangeText={t => { setEmail(t); setErrors(p => ({ ...p, email: null })); }}
+            onChangeText={text => {
+              setEmail(text);
+              setErrors(previ => ({ ...previ, email: null }));
+            }}
             keyboardType="email-address"
             autoCapitalize="none"
           />
-          {errors.email && <Text style={styles.errorMsg}>{errors.email}</Text>}
-
+          {errors.email && (
+            <Text style={styles.errorMsg}>{errors.email}</Text>
+          )}
           <Text style={styles.label}>Senha</Text>
           <TextInput
             style={[styles.input, errors.senha && styles.inputError]}
             placeholder="Mínimo 6 caracteres"
-            placeholderTextColor="#8a9099"
+            placeholderTextColor={colors.textSec}
             value={senha}
-            onChangeText={t => { setSenha(t); setErrors(p => ({ ...p, senha: null })); }}
+            onChangeText={text => {
+              setSenha(text);
+              setErrors(previ => ({ ...previ, senha: null }));
+            }}
             secureTextEntry
           />
-          {errors.senha && <Text style={styles.errorMsg}>{errors.senha}</Text>}
-
-          <TouchableOpacity style={styles.button} onPress={handleRegister}>
+          {errors.senha && (
+            <Text style={styles.errorMsg}>{errors.senha}</Text>
+          )}
+          <Text style={styles.label}>Confirmar Senha</Text>
+          <TextInput
+            style={[
+              styles.input,
+              errors.confirmarSenha && styles.inputError,
+            ]}
+            placeholder="Digite a senha novamente"
+            placeholderTextColor={colors.textSec}
+            value={confirmarSenha}
+            onChangeText={text => {
+              setConfirmarSenha(text);
+              setErrors(previ => ({
+                ...previ,
+                confirmarSenha: null,
+              }));
+            }}
+            secureTextEntry
+          />
+          {errors.confirmarSenha && (
+            <Text style={styles.errorMsg}>
+              {errors.confirmarSenha}
+            </Text>
+          )}
+          <TouchableOpacity
+            style={styles.button}
+            onPress={handleRegister}
+          >
             <Text style={styles.buttonText}>Cadastrar</Text>
           </TouchableOpacity>
-
           <TouchableOpacity
             style={styles.linkContainer}
             onPress={() => navigation.goBack()}
           >
             <Text style={styles.linkText}>
-              Já tem conta?{' '}
-              <Text style={styles.linkBold}>Fazer login</Text>
+              Já tem conta? {''}
+              <Text style={styles.linkBold}>Tente login</Text>
             </Text>
           </TouchableOpacity>
         </View>
@@ -107,74 +159,87 @@ export default function RegisterScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#24292eff',
+    backgroundColor: colors.bg,
   },
+
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 20,
   },
+
   card: {
-    backgroundColor: '#24292e',
+    backgroundColor: colors.bg,
     borderRadius: 8,
     padding: 24,
     borderWidth: 1,
-    borderColor: '#434a54ff',
-    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)'
+    borderColor: colors.border,
+    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
   },
+
   title: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: colors.textPri,
     marginBottom: 20,
     textAlign: 'center',
   },
+
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.textPri,
     marginBottom: 6,
+    marginTop: 6,
   },
+
   input: {
     borderWidth: 1,
-    borderColor: '#8b949e',
-    backgroundColor: '#24292e',
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
     padding: 12,
     marginBottom: 4,
     borderRadius: 6,
     fontSize: 15,
-    color: '#ffffff',
+    color: colors.textPri,
   },
+
   inputError: {
-    borderColor: '#d73a49',
+    borderColor: colors.red,
   },
+
   errorMsg: {
-    color: '#d73a49',
+    color: colors.red,
     fontSize: 12,
     marginBottom: 12,
   },
+
   button: {
-    backgroundColor: '#2ea44f',
+    backgroundColor: colors.green,
     padding: 14,
     borderRadius: 6,
-    marginTop: 8,
+    marginTop: 18,
   },
+
   buttonText: {
-    color: '#ffffff',
+    color: colors.textPri,
     textAlign: 'center',
     fontWeight: 'bold',
     fontSize: 15,
   },
+
   linkContainer: {
     marginTop: 16,
     alignItems: 'center',
   },
+
   linkText: {
-    color: '#586069',
+    color: colors.textSec,
     fontSize: 14,
   },
+
   linkBold: {
-    color: '#0366d6',
+    color: colors.blue,
     fontWeight: 'bold',
   },
 });

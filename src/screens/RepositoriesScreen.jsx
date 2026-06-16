@@ -1,33 +1,36 @@
 import { View, Text, FlatList, ActivityIndicator, StyleSheet, RefreshControl, TextInput, TouchableOpacity } from 'react-native';
-import { useContext, useEffect, useState, useRef } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import AuthContext from '../providers/AuthContext';
 import GithubContext from '../providers/GithubContext';
 import { getRepositories } from '../api/GithubApi';
+import RepoCard from '../components/RepoCard';
 
 import colors from '../theme/colors';
 
 const SORT_OPTIONS = [
-  { key: 'name',  label: 'Nome',  icon: 'list-outline' },
+  { key: 'name', label: 'Nome', icon: 'list-outline' },
   { key: 'stars', label: 'Stars', icon: 'star-outline' },
   { key: 'forks', label: 'Forks', icon: 'git-branch-outline' },
 ];
 
 export default function RepositoriesScreen({ navigation }) {
-  const { repositories, setRepositories, profile, loading, setLoading, error, setError} = useContext(GithubContext);
+  const { repositories, setRepositories, profile, loading, setLoading, error, setError } = useContext(GithubContext);
   const { token } = useContext(AuthContext);
+
   const [search, setSearch] = useState('');
   const [sortType, setSortType] = useState('name');
   const [page, setPage] = useState(1);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const skipNextEffect = useRef(false);
 
-  const safeRepos = Array.isArray(repositories) ? repositories : [];
+  const repositoriesList = Array.isArray(repositories)
+  ? repositories
+  : [];
 
-  const filteredRepositories = safeRepos
+  const filteredRepositories = repositoriesList
     .filter(repo => repo.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
       if (sortType === 'stars') return b.stargazers_count - a.stargazers_count;
@@ -37,22 +40,31 @@ export default function RepositoriesScreen({ navigation }) {
 
   async function loadRepositories(currentPage = page) {
     try {
-      currentPage === 1 && !refreshing ? setLoading(true) : setLoadingMore(true);
+      currentPage === 1 && !refreshing
+        ? setLoading(true)
+        : setLoadingMore(true);
+
       const data = await getRepositories(token, currentPage);
-      if (!Array.isArray(data)) {
-        setError(data?.message ?? 'Resposta inesperada da API');
-        return;
-      }
+
       if (data.length === 0) {
         setHasMore(false);
         return;
       }
+
       if (currentPage === 1) {
         setRepositories(data);
       } else {
-        const map = new Map(safeRepos.map(r => [r.id, r]));
-        data.forEach(r => map.set(r.id, r));
-        setRepositories(Array.from(map.values()));
+        const map = new Map(
+          repositories.map(repo => [repo.id, repo])
+        );
+
+        data.forEach(repo => {
+          map.set(repo.id, repo);
+        });
+
+        setRepositories(
+          Array.from(map.values())
+        );
       }
     } catch (err) {
       setError(err.message);
@@ -63,21 +75,23 @@ export default function RepositoriesScreen({ navigation }) {
   }
 
   useEffect(() => {
-    if (skipNextEffect.current) {
-      skipNextEffect.current = false;
-      return;
+    if (token) {
+      loadRepositories(page);
     }
-    loadRepositories();
   }, [page]);
 
   async function onRefresh() {
     try {
       setRefreshing(true);
       setHasMore(true);
+
       const data = await getRepositories(token, 1);
+
       setRepositories(data);
-      skipNextEffect.current = true;
-      setPage(1);
+
+      if (page !== 1) {
+        setPage(1);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -86,11 +100,15 @@ export default function RepositoriesScreen({ navigation }) {
   }
 
   function loadMore() {
-    if (!loadingMore && hasMore) setPage(page + 1);
+    if (loadingMore || !hasMore) {
+      return;
+    }
+
+    setPage(prev => prev + 1);
   }
 
   const percentage = profile?.public_repos
-    ? Math.min((safeRepos.length / profile.public_repos) * 100, 100)
+    ? Math.min((repositories.length / profile.public_repos) * 100, 100)
     : 0;
 
   if (loading && page === 1) {
@@ -118,18 +136,33 @@ export default function RepositoriesScreen({ navigation }) {
         <View style={styles.headerRow}>
           <Text style={styles.headerTitle}>Repositórios Carregados</Text>
           <Text style={styles.headerCount}>
-            {safeRepos.length}
+            {repositories.length}
             {profile?.public_repos ? ` / ${profile.public_repos}` : ''}
           </Text>
         </View>
+
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${percentage}%` }]} />
+          <View
+            style={[
+              styles.progressFill,
+              { width: `${percentage}%` }
+            ]}
+          />
         </View>
-        <Text style={styles.progressLabel}>{percentage.toFixed(0)}% carregado</Text>
+
+        <Text style={styles.progressLabel}>
+          {percentage.toFixed(0)}% carregado
+        </Text>
       </View>
 
       <View style={styles.searchRow}>
-        <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
+        <Ionicons
+          name="search-outline"
+          size={16}
+          color={colors.textSec}
+          style={styles.searchIcon}
+        />
+
         <TextInput
           style={styles.searchInput}
           placeholder="Pesquisar repositório…"
@@ -137,9 +170,14 @@ export default function RepositoriesScreen({ navigation }) {
           value={search}
           onChangeText={setSearch}
         />
+
         {search.length > 0 && (
           <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close" size={16} color={colors.textSec} />
+            <Ionicons
+              name="close"
+              size={16}
+              color={colors.textSec}
+            />
           </TouchableOpacity>
         )}
       </View>
@@ -147,10 +185,14 @@ export default function RepositoriesScreen({ navigation }) {
       <View style={styles.sortRow}>
         {SORT_OPTIONS.map(opt => {
           const active = sortType === opt.key;
+
           return (
             <TouchableOpacity
               key={opt.key}
-              style={[styles.sortBtn, active && styles.sortBtnActive]}
+              style={[
+                styles.sortBtn,
+                active && styles.sortBtnActive
+              ]}
               onPress={() => setSortType(opt.key)}
             >
               <Ionicons
@@ -159,7 +201,13 @@ export default function RepositoriesScreen({ navigation }) {
                 color={active ? colors.textPri : colors.textSec}
                 style={styles.sortIcon}
               />
-              <Text style={[styles.sortLabel, active && styles.sortLabelActive]}>
+
+              <Text
+                style={[
+                  styles.sortLabel,
+                  active && styles.sortLabelActive
+                ]}
+              >
                 {opt.label}
               </Text>
             </TouchableOpacity>
@@ -179,18 +227,34 @@ export default function RepositoriesScreen({ navigation }) {
             colors={[colors.blue]}
           />
         }
-        renderItem={({ item }) => <RepoCard item={item} navigation={navigation} />}
-        ListEmptyComponent={!loading && !loadingMore ? <EmptyState search={search} /> : null}
+        renderItem={({ item }) => (
+          <RepoCard
+            item={item}
+            navigation={navigation}
+          />
+        )}
+        ListEmptyComponent={
+          !loading && !loadingMore
+            ? <EmptyState search={search} />
+            : null
+        }
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           loadingMore ? (
             <View style={styles.footerRow}>
-              <ActivityIndicator size="small" color={colors.blue} />
-              <Text style={styles.footerLabel}>Carregando mais</Text>
+              <ActivityIndicator
+                size="small"
+                color={colors.blue}
+              />
+              <Text style={styles.footerLabel}>
+                Carregando mais
+              </Text>
             </View>
-          ) : !hasMore && safeRepos.length > 0 ? (
-            <Text style={styles.endLabel}>Todos os repositórios carregados</Text>
+          ) : !hasMore && repositories.length > 0 ? (
+            <Text style={styles.endLabel}>
+              Todos os repositórios carregados
+            </Text>
           ) : null
         }
       />
@@ -198,63 +262,17 @@ export default function RepositoriesScreen({ navigation }) {
   );
 }
 
-function RepoCard({ item, navigation }) {
-  return (
-    <Swipeable
-      renderRightActions={() => (
-        <View style={styles.swipePanel}>
-          <Ionicons name="chevron-forward" size={22} color={colors.textPri} />
-          <Text style={styles.swipeLabel}>Detalhes</Text>
-        </View>
-      )}
-      onSwipeableOpen={() =>
-        navigation.navigate('RepositoryDetails', { repository: item })
-      }
-    >
-      <View style={styles.card}>
-        <View style={styles.cardTop}>
-          <Text style={styles.repoName} numberOfLines={1}>{item.name}</Text>
-          {item.private && (
-            <View style={styles.privateBadge}>
-              <Ionicons name="lock-closed-outline" size={10} color={colors.red} style={styles.lockIcon} />
-              <Text style={styles.privateBadgeLabel}>Privado</Text>
-            </View>
-          )}
-        </View>
-        <Text style={styles.repoDesc} numberOfLines={2}>
-          {item.description || 'Sem descrição'}
-        </Text>
-        {item.language && (
-          <View style={styles.langRow}>
-            <View style={styles.langDot} />
-            <Text style={styles.langLabel}>{item.language}</Text>
-          </View>
-        )}
-        <View style={styles.statsRow}>
-          <View style={styles.statItem}>
-            <Ionicons name="star-outline" size={13} color={colors.textSec} style={styles.statIcon} />
-            <Text style={styles.stat}>{item.stargazers_count}</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Ionicons name="git-branch-outline" size={13} color={colors.textSec} style={styles.statIcon} />
-            <Text style={styles.stat}>{item.forks_count}</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Ionicons name="eye-outline" size={13} color={colors.textSec} style={styles.statIcon} />
-            <Text style={styles.stat}>{item.watchers_count}</Text>
-          </View>
-        </View>
-      </View>
-    </Swipeable>
-  );
-}
-
 function EmptyState({ search }) {
   return (
     <View style={styles.emptyBox}>
-      <Text style={styles.emptyTitle}>Nenhum repositório encontrado</Text>
+      <Text style={styles.emptyTitle}>
+        Nenhum repositório encontrado
+      </Text>
+
       <Text style={styles.emptyHint}>
-        {search ? 'Tente um termo diferente' : 'atualize a pagina'}
+        {search
+          ? 'Tente um termo diferente'
+          : 'atualize a pagina'}
       </Text>
     </View>
   );
@@ -401,114 +419,6 @@ const styles = StyleSheet.create({
   listContent: {
     paddingBottom: 24,
     paddingTop: 4,
-  },
-
-  card: {
-    marginHorizontal: 12,
-    marginVertical: 5,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    backgroundColor: colors.bg,
-    boxShadow: '0px 0px 6px rgba(0, 0, 0, 0.6)',
-  },
-
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-
-  repoName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: colors.blue,
-    flex: 1,
-  },
-
-  privateBadge: {
-    marginLeft: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.red,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  lockIcon: {
-    marginRight: 3,
-  },
-
-  privateBadgeLabel: {
-    color: colors.red,
-    fontSize: 10,
-    fontWeight: '600',
-  },
-
-  repoDesc: {
-    fontSize: 13,
-    color: colors.textSec,
-    lineHeight: 19,
-    marginBottom: 10,
-  },
-
-  langRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-
-  langDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#f1e05a',
-    marginRight: 6,
-  },
-
-  langLabel: {
-    fontSize: 12,
-    color: colors.textSec,
-  },
-
-  statsRow: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  statIcon: {
-    marginRight: 4,
-  },
-
-  stat: {
-    fontSize: 13,
-    color: colors.textSec,
-  },
-
-  swipePanel: {
-    backgroundColor: colors.blue,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 90,
-    marginVertical: 5,
-    marginRight: 12,
-    borderRadius: 8,
-  },
-
-  swipeLabel: {
-    color: colors.textPri,
-    fontWeight: 'bold',
-    fontSize: 11,
-    marginTop: 2,
   },
 
   emptyBox: {

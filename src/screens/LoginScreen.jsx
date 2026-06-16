@@ -5,12 +5,13 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 
 import AuthContext from '../providers/AuthContext';
+import colors from '../theme/colors';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function LoginScreen({ navigation }) {
   const { registeredUser, login } = useContext(AuthContext);
@@ -18,26 +19,44 @@ export default function LoginScreen({ navigation }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [errors, setErrors] = useState({});
+  const [loginError, setLoginError] = useState('');
 
   function validate() {
-    const next = {};
-    if (!email.trim()) next.email = 'E-mail obrigatório';
-    if (!senha.trim()) next.senha = 'Senha obrigatória';
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    const mistakes = {};
+    let valid = true;
+
+    if (!email.trim()) {
+      mistakes.email = 'E-mail obrigatório';
+      valid = false;
+    }
+
+    if (!senha.trim()) {
+      mistakes.senha = 'Senha obrigatória';
+      valid = false;
+    }
+
+    setErrors(mistakes);
+
+    return valid;
   }
 
   function handleLogin() {
+    setLoginError('');
 
     if (!registeredUser) {
-      console.log('Sem cadastro', 'Nenhum usuário cadastrado. Crie uma conta primeiro.');
+      setLoginError('Nenhum usuário cadastrado. Crie uma conta primeiro.');
       return;
     }
 
-    if (!validate()) return;   
+    if (!validate()) {
+      return;
+    }
 
-    if (email !== registeredUser.email || senha !== registeredUser.senha) {
-      console.log('Credenciais inválidas', 'E-mail ou senha incorretos. Tente novamente.');
+    if (
+      email !== registeredUser.email ||
+      senha !== registeredUser.senha
+    ) {
+      setLoginError('E-mail ou senha incorretos.');
       return;
     }
 
@@ -46,49 +65,64 @@ export default function LoginScreen({ navigation }) {
   }
 
   return (
+    //Tipo de plataforma para que o teclado não ultrapasse o input
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <View style={styles.header}>
-        <Text style={styles.logo}>GitHub App</Text>
+        <Text style={styles.logo}><Ionicons name="logo-github" size={78} color="#ffffffff" style={styles.buttonIcon} /></Text>
         <Text style={styles.subtitle}>Entre com sua conta</Text>
       </View>
-
       <View style={styles.form}>
         <Text style={styles.label}>E-mail</Text>
         <TextInput
           style={[styles.input, errors.email && styles.inputError]}
           placeholder="seu@email.com"
-          placeholderTextColor="#8a9099"
+          placeholderTextColor={colors.textSec}
           value={email}
-          onChangeText={t => { setEmail(t); setErrors(p => ({ ...p, email: null })); }}
+          onChangeText={text => {
+            setEmail(text);
+            setErrors(previ => ({ ...previ, email: null }));
+          }}
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        {errors.email && <Text style={styles.errorMsg}>{errors.email}</Text>}
-
+        {errors.email && (
+          <Text style={styles.errorMsg}>{errors.email}</Text>
+        )}
         <Text style={styles.label}>Senha</Text>
         <TextInput
           style={[styles.input, errors.senha && styles.inputError]}
-          placeholder="••••••••"
-          placeholderTextColor="#8a9099"
+          placeholder="********"
+          placeholderTextColor={colors.textSec}
           value={senha}
-          onChangeText={t => { setSenha(t); setErrors(p => ({ ...p, senha: null })); }}
+          onChangeText={text => {
+            setSenha(text);
+            setErrors(previ => ({ ...previ, senha: null }));
+          }}
           secureTextEntry
         />
-        {errors.senha && <Text style={styles.errorMsg}>{errors.senha}</Text>}
-
-        <TouchableOpacity style={styles.button} onPress={handleLogin}>
+        {errors.senha && (
+          <Text style={styles.errorMsg}>{errors.senha}</Text>
+        )}
+        <TouchableOpacity
+          style={styles.button}
+          onPress={handleLogin}
+        >
           <Text style={styles.buttonText}>Entrar</Text>
         </TouchableOpacity>
-
+        {loginError ? (
+          <Text style={styles.loginError}>
+            {loginError}
+          </Text>
+        ) : null}
         <TouchableOpacity
           style={styles.linkContainer}
           onPress={() => navigation.navigate('Cadastro')}
         >
           <Text style={styles.linkText}>
-            Não tem conta?{' '}
+            Não tem conta? {''}
             <Text style={styles.linkBold}>Criar conta</Text>
           </Text>
         </TouchableOpacity>
@@ -100,74 +134,95 @@ export default function LoginScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#24292e',
+    backgroundColor: colors.bg,
   },
+
   header: {
-    backgroundColor: '#24292e',
+    backgroundColor: colors.bg,
     paddingVertical: 44,
     alignItems: 'center',
   },
+
   logo: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: colors.textPri,
     marginBottom: 6,
   },
+
   subtitle: {
-    fontSize: 14,
-    color: '#8b949e',
+    fontSize: 16,
+    color: colors.textSec,
   },
+
   form: {
     flex: 1,
     padding: 24,
     paddingTop: 32,
   },
+
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.textPri,
     marginBottom: 6,
   },
+
   input: {
     borderWidth: 1,
-    borderColor: '#8b949e',
-    backgroundColor: '#24292e',
+    borderColor: colors.border,
+    backgroundColor: colors.bg,
     padding: 12,
     marginBottom: 4,
     borderRadius: 6,
     fontSize: 15,
-    color: '#ffffff',
+    color: colors.textPri,
   },
+
   inputError: {
-    borderColor: '#d73a49',
+    borderColor: colors.red,
   },
+
   errorMsg: {
-    color: '#d73a49',
+    color: colors.red,
     fontSize: 12,
     marginBottom: 12,
   },
+
   button: {
-    backgroundColor: '#2ea44f',
+    backgroundColor: colors.green,
     padding: 14,
     borderRadius: 6,
     marginTop: 8,
   },
+
   buttonText: {
-    color: '#ffffff',
+    color: colors.textPri,
     textAlign: 'center',
     fontWeight: 'bold',
     fontSize: 15,
   },
+
+  loginError: {
+    color: colors.red,
+    textAlign: 'center',
+    marginTop: 12,
+    fontSize: 14,
+    fontWeight: '500',
+  },
+
   linkContainer: {
     marginTop: 20,
     alignItems: 'center',
   },
+
   linkText: {
-    color: '#8b949e',
+    color: colors.textSec,
     fontSize: 14,
   },
+
   linkBold: {
-    color: '#0366d6',
+    color: colors.blue,
     fontWeight: 'bold',
   },
 });
