@@ -56,7 +56,6 @@ export default function RegisterScreen({ navigation }) {
   }
 
   return (
-    //Tipo de plataforma para que o teclado não ultrapasse o input
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -174,7 +173,11 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.border,
-    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
+    shadowColor: 'rgba(0, 0, 0, 0.6)',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 3,
   },
 
   title: {

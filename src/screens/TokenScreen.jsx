@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 'react-native';
 
 import AuthContext from '../providers/AuthContext';
 import colors from '../theme/colors';
@@ -26,7 +26,11 @@ export default function TokenScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView 
+      style={styles.container} 
+      contentContainerStyle={styles.scrollContainer}
+      keyboardShouldPersistTaps="handled"
+    >
       <View style={styles.card}>
         <Text style={styles.title}>Token GitHub</Text>
         <Text style={styles.description}>
@@ -54,7 +58,7 @@ export default function TokenScreen({ navigation }) {
           </Text>
         </View>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -62,6 +66,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg,
+  },
+
+  scrollContainer: {
+    flexGrow: 1,
     padding: 20,
     justifyContent: 'center',
   },
@@ -72,7 +80,11 @@ const styles = StyleSheet.create({
     padding: 24,
     borderWidth: 1,
     borderColor: colors.border,
-    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
+    shadowColor: 'rgba(0, 0, 0, 0.6)',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 3,
   },
 
   title: {

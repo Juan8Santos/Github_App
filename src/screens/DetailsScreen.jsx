@@ -101,7 +101,11 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.bg,
     marginBottom: 12,
-    boxShadow: '0px 0px 6px rgba(0, 0, 0, 0.6)',
+    shadowColor: 'rgba(0, 0, 0, 0.6)',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 6,
+    elevation: 3,
   },
 
   titleRow: {

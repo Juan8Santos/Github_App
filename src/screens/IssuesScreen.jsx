@@ -1,7 +1,6 @@
 import { View, Text, FlatList, ActivityIndicator, StyleSheet, RefreshControl, TextInput, TouchableOpacity } from 'react-native';
 import { useContext, useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import AuthContext from '../providers/AuthContext';
 import GithubContext from '../providers/GithubContext';
 import { getIssues, updateIssueState, getProfile } from '../api/GithubApi';
@@ -41,7 +40,7 @@ export default function IssuesScreen() {
 
       setIssues(unique);
     } catch (erro) {
-      setoor(erro.message || 'Erro ao carregar issues');
+      setError(erro.message || 'Erro ao carregar issues');
     } finally {
       setLoading(false);
     }
@@ -102,57 +101,61 @@ export default function IssuesScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.headerRow}>
-          <Text style={styles.headerTitle}>Issues</Text>
-          <Text style={styles.headerCount}>{issues.length} total</Text>
-        </View>
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryPill}>
-            <View style={[styles.summaryDot, { backgroundColor: STATUS_COLOR.open }]} />
-            <Text style={styles.summaryLabel}>{openCount} abertas</Text>
-          </View>
-          <View style={styles.summaryPill}>
-            <View style={[styles.summaryDot, { backgroundColor: STATUS_COLOR.closed }]} />
-            <Text style={styles.summaryLabel}>{closedCount} fechadas</Text>
-          </View>
-        </View>
-      </View>
-      <View style={styles.searchRow}>
-        <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Pesquisar issue…"
-          placeholderTextColor={colors.textSec}
-          value={search}
-          onChangeText={setSearch}
-        />
-        {search.length > 0 && (
-          <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons name="close" size={16} color={colors.textSec} />
-          </TouchableOpacity>
-        )}
-      </View>
-      <View style={styles.filterRow}>
-        {FILTER_OPTIONS.map(opt => {
-          const active = filterStatus === opt.key;
-          return (
-            <TouchableOpacity
-              key={opt.key}
-              style={[styles.filterBtn, active && styles.filterBtnActive]}
-              onPress={() => setFilterStatus(opt.key)}
-            >
-              <Text style={[styles.filterLabel, active && styles.filterLabelActive]}>
-                {opt.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
       <FlatList
         data={filteredIssues}
         keyExtractor={item => item.id.toString()}
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <>
+            <View style={styles.header}>
+              <View style={styles.headerRow}>
+                <Text style={styles.headerTitle}>Issues</Text>
+                <Text style={styles.headerCount}>{issues.length} total</Text>
+              </View>
+              <View style={styles.summaryRow}>
+                <View style={styles.summaryPill}>
+                  <View style={[styles.summaryDot, { backgroundColor: STATUS_COLOR.open }]} />
+                  <Text style={styles.summaryLabel}>{openCount} abertas</Text>
+                </View>
+                <View style={styles.summaryPill}>
+                  <View style={[styles.summaryDot, { backgroundColor: STATUS_COLOR.closed }]} />
+                  <Text style={styles.summaryLabel}>{closedCount} fechadas</Text>
+                </View>
+              </View>
+            </View>
+            <View style={styles.searchRow}>
+              <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Pesquisar issue…"
+                placeholderTextColor={colors.textSec}
+                value={search}
+                onChangeText={setSearch}
+              />
+              {search.length > 0 && (
+                <TouchableOpacity onPress={() => setSearch('')}>
+                  <Ionicons name="close" size={16} color={colors.textSec} />
+                </TouchableOpacity>
+              )}
+            </View>
+            <View style={styles.filterRow}>
+              {FILTER_OPTIONS.map(opt => {
+                const active = filterStatus === opt.key;
+                return (
+                  <TouchableOpacity
+                    key={opt.key}
+                    style={[styles.filterBtn, active && styles.filterBtnActive]}
+                    onPress={() => setFilterStatus(opt.key)}
+                  >
+                    <Text style={[styles.filterLabel, active && styles.filterLabelActive]}>
+                      {opt.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </>
+        }
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -182,7 +185,6 @@ export default function IssuesScreen() {
 }
 
 const styles = StyleSheet.create({
-
   container: { 
     flex: 1, 
     backgroundColor: colors.bg 
@@ -279,8 +281,8 @@ const styles = StyleSheet.create({
   searchInput: { 
     flex: 1, 
     paddingVertical: 10, 
-    fontSize: 14, color: 
-    colors.textPri 
+    fontSize: 14, 
+    color: colors.textPri 
   },
 
   filterRow: {
@@ -338,5 +340,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
-
 });

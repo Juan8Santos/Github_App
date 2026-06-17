@@ -14,8 +14,6 @@ const SORT_OPTIONS = [
 ];
 
 export default function RepositoriesScreen({ navigation }) {
-
-  // Garantia de que seja um array para não explodir o codigo
   const { repositories = [], setRepositories, profile, loading, setLoading, error, setError } = useContext(GithubContext);
   const { token } = useContext(AuthContext);
 
@@ -26,14 +24,11 @@ export default function RepositoriesScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
 
-  // Verificação mais rigorosa ainda para a verificação do array.
   const filteredRepositories = (Array.isArray(repositories) ? repositories : [])
     .filter(repo => repo.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
       if (sortType === 'stars') return b.stargazers_count - a.stargazers_count;
       if (sortType === 'forks') return b.forks_count - a.forks_count;
-
-      // Fazer ordenação por ordem alfabética
       return a.name.localeCompare(b.name);
     });
 
@@ -41,13 +36,13 @@ export default function RepositoriesScreen({ navigation }) {
     try {
       if (currentPage === 1 && !refreshing) {
         setLoading(true);
-      } else {
+      } else if (currentPage > 1) {
         setLoadingMore(true);
       }
 
       const newRepo = await getRepositories(token, currentPage);
 
-      if (newRepo.length === 0) {
+      if (!newRepo || newRepo.length === 0) {
         setHasMore(false);
         return;
       }
@@ -56,15 +51,13 @@ export default function RepositoriesScreen({ navigation }) {
         setRepositories(newRepo);
       } else {
         const safeRepo = Array.isArray(repositories) ? repositories : [];
-
-        const filterednewRepo = newRepo.filter(
+        const filteredNewRepo = newRepo.filter(
           repo => !safeRepo.some(oldRepo => oldRepo.id === repo.id)
         );
-
-        setRepositories([...safeRepo, ...filterednewRepo]);
+        setRepositories([...safeRepo, ...filteredNewRepo]);
       }
-    } catch (error) {
-      setError(error.message);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -83,6 +76,7 @@ export default function RepositoriesScreen({ navigation }) {
     try {
       setRefreshing(true);
       setHasMore(true);
+      setError(null);
 
       const data = await getRepositories(token, 1);
       setRepositories(data);
@@ -90,16 +84,16 @@ export default function RepositoriesScreen({ navigation }) {
       if (page !== 1) {
         setPage(1);
       }
-    } catch (erro) {
-      setError(erro.message);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setRefreshing(false);
     }
   }
 
   function loadMore() {
-    if (loadingMore || !hasMore) return;
-    setPage(page + 1);
+    if (loading || loadingMore || !hasMore) return;
+    setPage(prevPage => prevPage + 1);
   }
 
   const totalPublicRepos = profile?.public_repos || 0;
@@ -114,7 +108,7 @@ export default function RepositoriesScreen({ navigation }) {
     );
   }
 
-  if (error) {
+  if (error && page === 1) {
     return (
       <View style={styles.centerScreen}>
         <Ionicons name="warning-outline" size={36} color={colors.textPri} />
@@ -131,13 +125,14 @@ export default function RepositoriesScreen({ navigation }) {
           <Text style={styles.headerTitle}>Repositórios Carregados</Text>
           <Text style={styles.headerCount}>
             {repositories.length}
-            {profile?.public_repos ? ` / ${repositories.length}` : ''}
+            {profile?.public_repos ? ` / ${profile.public_repos}` : ''}
           </Text>
         </View>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: `${percent}%` }]} />
         </View>
       </View>
+
       <View style={styles.searchRow}>
         <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
         <TextInput
@@ -153,6 +148,7 @@ export default function RepositoriesScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
+
       <View style={styles.sortRow}>
         {SORT_OPTIONS.map(opt => {
           const active = sortType === opt.key;
@@ -175,6 +171,7 @@ export default function RepositoriesScreen({ navigation }) {
           );
         })}
       </View>
+
       <FlatList
         data={filteredRepositories}
         keyExtractor={item => item.id.toString()}
@@ -206,7 +203,7 @@ function EmptyState({ search }) {
     <View style={styles.emptyBox}>
       <Text style={styles.emptyTitle}>Nenhum repositório encontrado</Text>
       <Text style={styles.emptyHint}>
-        {search ? 'Tente uma palavra chave diferente' : 'Tente atualizar seu token'}
+        {search ? 'Tente uma palavra-chave diferente' : 'Tente atualizar seu token'}
       </Text>
     </View>
   );
@@ -217,7 +214,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
-
   centerScreen: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -225,13 +221,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
-
   loadingLabel: {
     color: colors.textSec,
     marginTop: 12,
     fontSize: 14,
   },
-
   errorTitle: {
     color: colors.textPri,
     fontSize: 18,
@@ -239,51 +233,42 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     marginTop: 12,
   },
-
   errorDetail: {
     color: colors.textSec,
     fontSize: 14,
     textAlign: 'center',
   },
-
   header: {
     paddingHorizontal: 16,
     paddingTop: 20,
-    paddingBottom: 16
+    paddingBottom: 16,
   },
-
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
     marginBottom: 10,
   },
-
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: colors.textPri,
-    marginBottom: 10
   },
-
   headerCount: {
     fontSize: 13,
     color: colors.textSec,
   },
-
   progressTrack: {
     height: 4,
     backgroundColor: colors.border,
     borderRadius: 2,
     overflow: 'hidden',
   },
-
   progressFill: {
     height: '100%',
     backgroundColor: colors.blue,
     borderRadius: 2,
   },
-
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -294,25 +279,21 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.bg,
   },
-
   searchIcon: {
     marginRight: 8,
   },
-
   searchInput: {
     flex: 1,
     paddingVertical: 10,
     fontSize: 14,
     color: colors.textPri,
   },
-
   sortRow: {
     flexDirection: 'row',
     paddingHorizontal: 12,
     marginBottom: 10,
     gap: 8,
   },
-
   sortBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -324,32 +305,26 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
-
   sortBtnActive: {
     backgroundColor: colors.blue,
     borderColor: colors.blue,
   },
-
   sortIcon: {
     marginRight: 4,
   },
-
   sortLabel: {
     color: colors.textSec,
     fontSize: 13,
     fontWeight: '500',
   },
-
   sortLabelActive: {
     color: colors.textPri,
     fontWeight: '700',
   },
-
   listContent: {
     paddingBottom: 24,
     paddingTop: 4,
   },
-
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -357,32 +332,27 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 8,
   },
-
   footerLabel: {
     color: colors.textSec,
     fontSize: 13,
   },
-
   endLabel: {
     color: colors.blue,
     textAlign: 'center',
     paddingVertical: 16,
     fontSize: 13,
   },
-
   emptyBox: {
     alignItems: 'center',
     paddingTop: 64,
     paddingHorizontal: 32,
   },
-
   emptyTitle: {
     color: colors.textPri,
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 6,
   },
-
   emptyHint: {
     color: colors.textSec,
     fontSize: 13,

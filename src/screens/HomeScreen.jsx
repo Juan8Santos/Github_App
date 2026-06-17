@@ -1,5 +1,4 @@
 import { View, Text, Image, ActivityIndicator, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
-
 import { useContext, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import AuthContext from '../providers/AuthContext';
@@ -189,7 +188,6 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-
   container: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -241,7 +239,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 28,
     paddingHorizontal: 16,
-    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
+    shadowColor: 'rgba(0, 0, 0, 0.6)',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 3,
   },
 
   avatar: {
@@ -281,7 +283,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
-    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
+    shadowColor: 'rgba(0, 0, 0, 0.6)',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 3,
   },
 
   stat: {
@@ -316,7 +322,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: 14,
-    boxShadow: '0px 0px 16px rgba(0, 0, 0, 0.6)',
+    shadowColor: 'rgba(0, 0, 0, 0.6)',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 3,
   },
 
   infoIcon: {
@@ -349,5 +359,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
   },
-
 });
