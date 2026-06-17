@@ -97,7 +97,7 @@ export default function RepositoriesScreen({ navigation }) {
   }
 
   const totalPublicRepos = profile?.public_repos || 0;
-  const percent = totalPublicRepos > 0 ? Math.min((repositories.length / totalPublicRepos) * 100, 100) : 0;
+  const percent = totalPublicRepos > 0 ? Math.min((repositories.length / repositories.length) * 100, 100) : 0;
 
   if (loading && page === 1) {
     return (
