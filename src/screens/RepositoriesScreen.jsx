@@ -1,12 +1,10 @@
 import { View, Text, FlatList, ActivityIndicator, StyleSheet, RefreshControl, TextInput, TouchableOpacity } from 'react-native';
 import { useContext, useEffect, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import AuthContext from '../providers/AuthContext';
 import GithubContext from '../providers/GithubContext';
 import { getRepositories } from '../api/GithubApi';
 import RepoCard from '../components/RepoCard';
-
 import colors from '../theme/colors';
 
 const SORT_OPTIONS = [
@@ -16,7 +14,9 @@ const SORT_OPTIONS = [
 ];
 
 export default function RepositoriesScreen({ navigation }) {
-  const { repositories, setRepositories, profile, loading, setLoading, error, setError } = useContext(GithubContext);
+
+  // Garantia de que seja um array para não explodir o codigo
+  const { repositories = [], setRepositories, profile, loading, setLoading, error, setError } = useContext(GithubContext);
   const { token } = useContext(AuthContext);
 
   const [search, setSearch] = useState('');
@@ -26,48 +26,45 @@ export default function RepositoriesScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [hasMore, setHasMore] = useState(true);
 
-  const repositoriesList = Array.isArray(repositories)
-  ? repositories
-  : [];
-
-  const filteredRepositories = repositoriesList
+  // Verificação mais rigorosa ainda para a verificação do array.
+  const filteredRepositories = (Array.isArray(repositories) ? repositories : [])
     .filter(repo => repo.name.toLowerCase().includes(search.toLowerCase()))
     .sort((a, b) => {
       if (sortType === 'stars') return b.stargazers_count - a.stargazers_count;
       if (sortType === 'forks') return b.forks_count - a.forks_count;
+
+      // Fazer ordenação por ordem alfabética
       return a.name.localeCompare(b.name);
     });
 
   async function loadRepositories(currentPage = page) {
     try {
-      currentPage === 1 && !refreshing
-        ? setLoading(true)
-        : setLoadingMore(true);
+      if (currentPage === 1 && !refreshing) {
+        setLoading(true);
+      } else {
+        setLoadingMore(true);
+      }
 
-      const data = await getRepositories(token, currentPage);
+      const newRepo = await getRepositories(token, currentPage);
 
-      if (data.length === 0) {
+      if (newRepo.length === 0) {
         setHasMore(false);
         return;
       }
 
       if (currentPage === 1) {
-        setRepositories(data);
+        setRepositories(newRepo);
       } else {
-        const map = new Map(
-          repositories.map(repo => [repo.id, repo])
+        const safeRepo = Array.isArray(repositories) ? repositories : [];
+
+        const filterednewRepo = newRepo.filter(
+          repo => !safeRepo.some(oldRepo => oldRepo.id === repo.id)
         );
 
-        data.forEach(repo => {
-          map.set(repo.id, repo);
-        });
-
-        setRepositories(
-          Array.from(map.values())
-        );
+        setRepositories([...safeRepo, ...filterednewRepo]);
       }
-    } catch (err) {
-      setError(err.message);
+    } catch (error) {
+      setError(error.message);
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -77,8 +74,10 @@ export default function RepositoriesScreen({ navigation }) {
   useEffect(() => {
     if (token) {
       loadRepositories(page);
+    } else {
+      setRepositories([]);
     }
-  }, [page]);
+  }, [page, token]);
 
   async function onRefresh() {
     try {
@@ -86,30 +85,25 @@ export default function RepositoriesScreen({ navigation }) {
       setHasMore(true);
 
       const data = await getRepositories(token, 1);
-
       setRepositories(data);
 
       if (page !== 1) {
         setPage(1);
       }
-    } catch (err) {
-      setError(err.message);
+    } catch (erro) {
+      setError(erro.message);
     } finally {
       setRefreshing(false);
     }
   }
 
   function loadMore() {
-    if (loadingMore || !hasMore) {
-      return;
-    }
-
-    setPage(prev => prev + 1);
+    if (loadingMore || !hasMore) return;
+    setPage(page + 1);
   }
 
-  const percentage = profile?.public_repos
-    ? Math.min((repositories.length / profile.public_repos) * 100, 100)
-    : 0;
+  const totalPublicRepos = profile?.public_repos || 0;
+  const percent = totalPublicRepos > 0 ? Math.min((repositories.length / totalPublicRepos) * 100, 100) : 0;
 
   if (loading && page === 1) {
     return (
@@ -137,32 +131,15 @@ export default function RepositoriesScreen({ navigation }) {
           <Text style={styles.headerTitle}>Repositórios Carregados</Text>
           <Text style={styles.headerCount}>
             {repositories.length}
-            {profile?.public_repos ? ` / ${profile.public_repos}` : ''}
+            {profile?.public_repos ? ` / ${repositories.length}` : ''}
           </Text>
         </View>
-
         <View style={styles.progressTrack}>
-          <View
-            style={[
-              styles.progressFill,
-              { width: `${percentage}%` }
-            ]}
-          />
+          <View style={[styles.progressFill, { width: `${percent}%` }]} />
         </View>
-
-        <Text style={styles.progressLabel}>
-          {percentage.toFixed(0)}% carregado
-        </Text>
       </View>
-
       <View style={styles.searchRow}>
-        <Ionicons
-          name="search-outline"
-          size={16}
-          color={colors.textSec}
-          style={styles.searchIcon}
-        />
-
+        <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
         <TextInput
           style={styles.searchInput}
           placeholder="Pesquisar repositório…"
@@ -170,29 +147,19 @@ export default function RepositoriesScreen({ navigation }) {
           value={search}
           onChangeText={setSearch}
         />
-
         {search.length > 0 && (
           <TouchableOpacity onPress={() => setSearch('')}>
-            <Ionicons
-              name="close"
-              size={16}
-              color={colors.textSec}
-            />
+            <Ionicons name="close" size={16} color={colors.textSec} />
           </TouchableOpacity>
         )}
       </View>
-
       <View style={styles.sortRow}>
         {SORT_OPTIONS.map(opt => {
           const active = sortType === opt.key;
-
           return (
             <TouchableOpacity
               key={opt.key}
-              style={[
-                styles.sortBtn,
-                active && styles.sortBtnActive
-              ]}
+              style={[styles.sortBtn, active && styles.sortBtnActive]}
               onPress={() => setSortType(opt.key)}
             >
               <Ionicons
@@ -201,60 +168,32 @@ export default function RepositoriesScreen({ navigation }) {
                 color={active ? colors.textPri : colors.textSec}
                 style={styles.sortIcon}
               />
-
-              <Text
-                style={[
-                  styles.sortLabel,
-                  active && styles.sortLabelActive
-                ]}
-              >
+              <Text style={[styles.sortLabel, active && styles.sortLabelActive]}>
                 {opt.label}
               </Text>
             </TouchableOpacity>
           );
         })}
       </View>
-
       <FlatList
         data={filteredRepositories}
         keyExtractor={item => item.id.toString()}
         contentContainerStyle={styles.listContent}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.blue}
-            colors={[colors.blue]}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.blue} colors={[colors.blue]} />
         }
-        renderItem={({ item }) => (
-          <RepoCard
-            item={item}
-            navigation={navigation}
-          />
-        )}
-        ListEmptyComponent={
-          !loading && !loadingMore
-            ? <EmptyState search={search} />
-            : null
-        }
+        renderItem={({ item }) => <RepoCard item={item} navigation={navigation} />}
+        ListEmptyComponent={!loading && !loadingMore ? <EmptyState search={search} /> : null}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           loadingMore ? (
             <View style={styles.footerRow}>
-              <ActivityIndicator
-                size="small"
-                color={colors.blue}
-              />
-              <Text style={styles.footerLabel}>
-                Carregando mais
-              </Text>
+              <ActivityIndicator size="small" color={colors.blue} />
+              <Text style={styles.footerLabel}>Carregando mais</Text>
             </View>
           ) : !hasMore && repositories.length > 0 ? (
-            <Text style={styles.endLabel}>
-              Todos os repositórios carregados
-            </Text>
+            <Text style={styles.endLabel}>Todos os repositórios carregados</Text>
           ) : null
         }
       />
@@ -265,14 +204,9 @@ export default function RepositoriesScreen({ navigation }) {
 function EmptyState({ search }) {
   return (
     <View style={styles.emptyBox}>
-      <Text style={styles.emptyTitle}>
-        Nenhum repositório encontrado
-      </Text>
-
+      <Text style={styles.emptyTitle}>Nenhum repositório encontrado</Text>
       <Text style={styles.emptyHint}>
-        {search
-          ? 'Tente um termo diferente'
-          : 'atualize a pagina'}
+        {search ? 'Tente uma palavra chave diferente' : 'Tente atualizar seu token'}
       </Text>
     </View>
   );
@@ -303,6 +237,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: 'bold',
     marginBottom: 6,
+    marginTop: 12,
   },
 
   errorDetail: {
@@ -314,7 +249,7 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 16,
     paddingTop: 20,
-    paddingBottom: 16,
+    paddingBottom: 16
   },
 
   headerRow: {
@@ -325,9 +260,10 @@ const styles = StyleSheet.create({
   },
 
   headerTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: 'bold',
     color: colors.textPri,
+    marginBottom: 10
   },
 
   headerCount: {
@@ -346,13 +282,6 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: colors.blue,
     borderRadius: 2,
-  },
-
-  progressLabel: {
-    fontSize: 11,
-    color: colors.textSec,
-    marginTop: 4,
-    textAlign: 'right',
   },
 
   searchRow: {
@@ -421,29 +350,6 @@ const styles = StyleSheet.create({
     paddingTop: 4,
   },
 
-  emptyBox: {
-    alignItems: 'center',
-    paddingTop: 64,
-    paddingHorizontal: 32,
-  },
-
-  emptyIcon: {
-    marginBottom: 14,
-  },
-
-  emptyTitle: {
-    color: colors.textPri,
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 6,
-  },
-
-  emptyHint: {
-    color: colors.textSec,
-    fontSize: 13,
-    textAlign: 'center',
-  },
-
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -464,4 +370,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
 
+  emptyBox: {
+    alignItems: 'center',
+    paddingTop: 64,
+    paddingHorizontal: 32,
+  },
+
+  emptyTitle: {
+    color: colors.textPri,
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 6,
+  },
+
+  emptyHint: {
+    color: colors.textSec,
+    fontSize: 13,
+    textAlign: 'center',
+  },
 });
