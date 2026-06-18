@@ -11,15 +11,13 @@ export default function TokenScreen({ navigation }) {
 
   function handleSave() {
     if (!token.trim()) {
-      console.log('Campo obrigatório', 'Informe seu Personal Access Token do GitHub.');
       return;
     }
 
     updateToken(token.trim());
 
     console.log(
-      'Token salvo!',
-      'Seu token do GitHub foi atualizado com sucesso.',
+      'Token salvo'
     );
 
     navigation.navigate('Usuário');

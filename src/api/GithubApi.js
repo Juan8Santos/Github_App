@@ -34,7 +34,6 @@ export async function getRepositories(token, page = 1) {
 
 export async function getIssues(token, username) {
   if (!username) {
-    console.log("Usuario não encontrado")
     return [] 
   }
  

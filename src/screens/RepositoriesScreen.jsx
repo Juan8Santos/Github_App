@@ -20,9 +20,9 @@ export default function RepositoriesScreen({ navigation }) {
   const [search, setSearch] = useState('');
   const [sortType, setSortType] = useState('name');
   const [page, setPage] = useState(1);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false); // A partir da segunda página!
   const [refreshing, setRefreshing] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(true); // Para ter certeza se tem mais páginas!
 
   const filteredRepositories = (Array.isArray(repositories) ? repositories : [])
     .filter(repo => repo.name.toLowerCase().includes(search.toLowerCase()))
@@ -51,9 +51,12 @@ export default function RepositoriesScreen({ navigation }) {
         setRepositories(newRepo);
       } else {
         const safeRepo = Array.isArray(repositories) ? repositories : [];
+
+        // Remove qualquer repo duplicado
         const filteredNewRepo = newRepo.filter(
           repo => !safeRepo.some(oldRepo => oldRepo.id === repo.id)
         );
+
         setRepositories([...safeRepo, ...filteredNewRepo]);
       }
     } catch (err) {
@@ -92,12 +95,16 @@ export default function RepositoriesScreen({ navigation }) {
   }
 
   function loadMore() {
-    if (loading || loadingMore || !hasMore) return;
-    setPage(prevPage => prevPage + 1);
+    if (loading || loadingMore || !hasMore) {
+      return
+    }
+
+    setPage(page + 1);
   }
 
+  // acho que não funciona porque a API não puxa repositorios privados e nem de orgs.
   const totalPublicRepos = profile?.public_repos || 0;
-  const percent = totalPublicRepos > 0 ? Math.min((repositories.length / repositories.length) * 100, 100) : 0;
+  const percent = totalPublicRepos > 0 ? Math.min((repositories.length / totalPublicRepos) * 100, 100) : 0;
 
   if (loading && page === 1) {
     return (
@@ -132,7 +139,6 @@ export default function RepositoriesScreen({ navigation }) {
           <View style={[styles.progressFill, { width: `${percent}%` }]} />
         </View>
       </View>
-
       <View style={styles.searchRow}>
         <Ionicons name="search-outline" size={16} color={colors.textSec} style={styles.searchIcon} />
         <TextInput
@@ -148,30 +154,28 @@ export default function RepositoriesScreen({ navigation }) {
           </TouchableOpacity>
         )}
       </View>
-
       <View style={styles.sortRow}>
-        {SORT_OPTIONS.map(opt => {
-          const active = sortType === opt.key;
+        {SORT_OPTIONS.map(options => {
+          const active = sortType === options.key;
           return (
             <TouchableOpacity
-              key={opt.key}
+              key={options.key}
               style={[styles.sortBtn, active && styles.sortBtnActive]}
-              onPress={() => setSortType(opt.key)}
+              onPress={() => setSortType(options.key)}
             >
               <Ionicons
-                name={opt.icon}
+                name={options.icon}
                 size={13}
                 color={active ? colors.textPri : colors.textSec}
                 style={styles.sortIcon}
               />
               <Text style={[styles.sortLabel, active && styles.sortLabelActive]}>
-                {opt.label}
+                {options.label}
               </Text>
             </TouchableOpacity>
           );
         })}
       </View>
-
       <FlatList
         data={filteredRepositories}
         keyExtractor={item => item.id.toString()}
@@ -214,6 +218,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bg,
   },
+
   centerScreen: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -221,11 +226,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
+
   loadingLabel: {
     color: colors.textSec,
     marginTop: 12,
     fontSize: 14,
   },
+  
   errorTitle: {
     color: colors.textPri,
     fontSize: 18,
@@ -233,42 +240,50 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     marginTop: 12,
   },
+  
   errorDetail: {
     color: colors.textSec,
     fontSize: 14,
     textAlign: 'center',
   },
+
   header: {
     paddingHorizontal: 16,
     paddingTop: 20,
     paddingBottom: 16,
   },
+  
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
     marginBottom: 10,
   },
+
   headerTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: colors.textPri,
   },
+
   headerCount: {
     fontSize: 13,
     color: colors.textSec,
   },
+
   progressTrack: {
     height: 4,
     backgroundColor: colors.border,
     borderRadius: 2,
     overflow: 'hidden',
   },
+
   progressFill: {
     height: '100%',
     backgroundColor: colors.blue,
     borderRadius: 2,
   },
+
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -279,21 +294,25 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: colors.bg,
   },
+
   searchIcon: {
     marginRight: 8,
   },
+
   searchInput: {
     flex: 1,
     paddingVertical: 10,
     fontSize: 14,
     color: colors.textPri,
   },
+
   sortRow: {
     flexDirection: 'row',
     paddingHorizontal: 12,
     marginBottom: 10,
     gap: 8,
   },
+
   sortBtn: {
     flex: 1,
     flexDirection: 'row',
@@ -305,26 +324,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
+
   sortBtnActive: {
     backgroundColor: colors.blue,
     borderColor: colors.blue,
   },
+
   sortIcon: {
     marginRight: 4,
   },
+
   sortLabel: {
     color: colors.textSec,
     fontSize: 13,
     fontWeight: '500',
   },
+
   sortLabelActive: {
     color: colors.textPri,
     fontWeight: '700',
   },
+
   listContent: {
     paddingBottom: 24,
     paddingTop: 4,
   },
+
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
@@ -332,27 +357,32 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 8,
   },
+
   footerLabel: {
     color: colors.textSec,
     fontSize: 13,
   },
+
   endLabel: {
     color: colors.blue,
     textAlign: 'center',
     paddingVertical: 16,
     fontSize: 13,
   },
+
   emptyBox: {
     alignItems: 'center',
     paddingTop: 64,
     paddingHorizontal: 32,
   },
+
   emptyTitle: {
     color: colors.textPri,
     fontSize: 16,
     fontWeight: 'bold',
     marginBottom: 6,
   },
+
   emptyHint: {
     color: colors.textSec,
     fontSize: 13,
